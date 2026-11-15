@@ -1,0 +1,41 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Stage identity colours (validated categorical slots 1-3); always shown with a text label */
+  --color-lead: #2a78d6;
+  --color-prospect: #eb6834;
+  --color-client: #1baf7a;
+  --color-series: #2a78d6;
+}
+
+body {
+  @apply bg-zinc-50 text-zinc-900 antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* In the components layer so utilities like w-48 can still override these */
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm shadow-xs outline-none transition
+      placeholder:text-zinc-400 focus:border-zinc-900 focus:ring-4 focus:ring-zinc-900/5 disabled:bg-zinc-100;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-zinc-700;
+  }
+
+  .link {
+    @apply font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-2 transition hover:decoration-zinc-900;
+  }
+}
+
+@keyframes flash-in {
+  from { background-color: rgb(254 243 199); }
+  to { background-color: transparent; }
+}
+
+.flash-in {
+  animation: flash-in 2.5s ease-out;
+}
