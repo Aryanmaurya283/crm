@@ -49,7 +49,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                        .requestMatchers("/error", "/actuator/health/**").permitAll()
+                        .requestMatchers("/error").permitAll()
+                        // Served on the separate management port, which is never exposed publicly
+                        .requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // The STOMP CONNECT frame carries the access token; checked by the WebSocket config
                         .requestMatchers("/ws/**").permitAll()

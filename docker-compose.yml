@@ -1,0 +1,58 @@
+# Full stack on one machine: PostgreSQL, the API, and the web app behind nginx.
+#   cp .env.example .env   (fill in the secrets)
+#   docker compose up -d --build
+# Open http://localhost:8088. Put TLS in front of the "web" service for anything public.
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d crm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published: only the backend can reach the database
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/crm
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      APP_ALLOWED_ORIGINS: ${APP_ALLOWED_ORIGINS}
+      APP_WORKSPACE: ${APP_WORKSPACE}
+      APP_DEMO_DATA: ${APP_DEMO_DATA:-false}
+      APP_BOOTSTRAP_COMPANY_NAME: ${APP_BOOTSTRAP_COMPANY_NAME}
+      APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD}
+      APP_EVENT_RETENTION_MONTHS: ${APP_EVENT_RETENTION_MONTHS:-24}
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf \"GET /actuator/health/readiness HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8088:80"
+
+volumes:
+  db-data:
