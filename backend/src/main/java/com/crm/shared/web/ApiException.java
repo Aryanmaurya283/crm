@@ -1,5 +1,7 @@
 package com.crm.shared.web;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -10,6 +12,7 @@ public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
     private final String code;
+    private final Map<String, Object> properties = new LinkedHashMap<>();
 
     public ApiException(HttpStatus status, String code, String message) {
         super(message);
@@ -23,6 +26,18 @@ public class ApiException extends RuntimeException {
 
     public String getCode() {
         return code;
+    }
+
+    /** Extra fields for the problem body, e.g. the id of the existing record a duplicate clashes with. */
+    public Map<String, Object> getProperties() {
+        return properties;
+    }
+
+    public ApiException with(String key, Object value) {
+        if (value != null) {
+            properties.put(key, value);
+        }
+        return this;
     }
 
     public static ApiException notFound(String what) {

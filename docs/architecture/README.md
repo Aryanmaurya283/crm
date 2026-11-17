@@ -2,7 +2,7 @@
 
 A CRM for a company's marketing team. Reps work leads through a pipeline (Lead → Prospect → Client, or Lost), log what they do, and follow up. Managers and admins watch progress live. The system is built so that one deployment can serve many companies.
 
-The "why" behind each choice is recorded in [decisions/](decisions/). Read those before changing a foundation.
+The "why" behind each choice is recorded in [decisions/](decisions/). The full API, with request and response shapes, is in Swagger at `/swagger-ui.html` when the app runs. Read those before changing a foundation.
 
 ## Shape
 
@@ -16,8 +16,10 @@ The "why" behind each choice is recorded in [decisions/](decisions/). Read those
  Spring Boot (stateless; run N copies behind a load balancer)
  ┌──────────────────────────────────────────────────────────────┐
  │ identity   tenants, users, teams, roles → permissions, login  │
- │ crm        accounts, contacts, deals, pipeline     (phase 2)  │
- │ activity   activities, tasks / follow-ups          (phase 2)  │
+ │ sales      accounts, contacts, deals, pipeline,               │
+ │            settings, search, CSV import / export              │
+ │ activity   activities, tasks / follow-ups                     │
+ │ handover   move a leaving rep's work to a colleague           │
  │ live       WebSocket feed, notifications, email    (phase 3)  │
  │ reporting  dashboards from rollup tables           (phase 3)  │
  │ shared     tenancy, errors, event log, retention              │
@@ -27,7 +29,7 @@ The "why" behind each choice is recorded in [decisions/](decisions/). Read those
  PostgreSQL 18 (one database; tenant_id on every business row)
 ```
 
-It is a **modular monolith**: one deployable, with code split by business area. Modules call each other through services and communicate side effects through the event log. See [ADR 0001](decisions/0001-modular-monolith.md).
+It is a **modular monolith**: one deployable, with code split by business area. Modules call each other through services; where a dependency would point the wrong way (sales must not know about follow-ups), the module publishes an in-process event instead, e.g. `RecordLifecycle.Deleted`, which the activity module uses to cancel a deleted deal's follow-ups. See [ADR 0001](decisions/0001-modular-monolith.md).
 
 ## Data model
 

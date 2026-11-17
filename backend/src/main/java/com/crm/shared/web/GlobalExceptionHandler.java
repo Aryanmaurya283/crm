@@ -35,7 +35,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (e instanceof TooManyRequestsException limited) {
             response.header(HttpHeaders.RETRY_AFTER, String.valueOf(limited.getRetryAfterSeconds()));
         }
-        return response.body(problem(e.getStatus(), e.getCode(), e.getMessage()));
+        ProblemDetail body = problem(e.getStatus(), e.getCode(), e.getMessage());
+        e.getProperties().forEach(body::setProperty);
+        return response.body(body);
     }
 
     /** Two requests updated the same row at once; the @Version check caught the second one. */

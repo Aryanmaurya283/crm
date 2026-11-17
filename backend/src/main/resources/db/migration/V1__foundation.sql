@@ -1,17 +1,4 @@
--- Pipewise v2 core schema. Design notes: docs/architecture/
---
--- Conventions
---  * Every business table carries tenant_id, so one deployment can serve several companies and no
---    query can mix their data (enforced in the application by Hibernate's @TenantId).
---  * Columns are ordered widest-first (8-byte, 4-byte, 2-byte, 1-byte, then variable-length).
---    PostgreSQL aligns fixed-width values, so mixing sizes wastes padding bytes on every row.
---  * Values fixed by the code (roles, activity types, event types) are PostgreSQL ENUMs: 4 bytes on
---    disk whatever the label length, readable in SQL, and validated by the database. Values the
---    customer configures (pipeline stages, lead sources, lost reasons) are lookup tables with
---    integer keys.
---  * Money is stored as BIGINT minor units (paise / cents) plus a currency code: exact, compact and
---    fast, with no rounding.
---  * Business records are soft-deleted (deleted_at) so history and reports survive a delete.
+
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 

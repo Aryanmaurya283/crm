@@ -12,8 +12,8 @@ v2 is being built in phases on the `v2-foundation` branch. The v1 prototype is p
 | Phase | Scope | State |
 |---|---|---|
 | 1. Foundation | Schema, multi-tenancy, login sessions, roles and permissions, audit/event log, Docker, CI | **Done** (backend) |
-| 2. Core CRM | Accounts, contacts, deals and pipeline, activities, follow-ups, search, import/export | Next |
-| 3. Live and async | Live feed, notifications, overdue-follow-up emails, dashboards from rollups | |
+| 2. Core CRM | Accounts, contacts, deals and pipeline, activities, follow-ups, search, import/export, handover | **Done** (backend) |
+| 3. Live and async | Live feed, notifications, overdue-follow-up emails, dashboards from rollups | Next |
 | 4. Web app | React + TypeScript rebuild with Zustand and TanStack Query | |
 | 5. Production | Observability dashboards, load test, deployment runbook | |
 
@@ -32,7 +32,7 @@ cd backend
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
 
-On first start, a demo company is created in workspace `demo`:
+On first start, a demo company is created in workspace `demo`, with companies, contacts, deals at every stage, logged calls and meetings, and follow-ups (one of them overdue):
 
 | Who | Email | Password |
 |---|---|---|
@@ -55,7 +55,7 @@ Open http://localhost:8088. For anything public, put HTTPS in front of the `web`
 ## Tests
 
 ```bash
-cd backend && ./mvnw test     # 34 tests against a real PostgreSQL (crm_test database)
+cd backend && ./mvnw test     # 62 tests against a real PostgreSQL (crm_test database)
 ```
 
 CI (`.github/workflows/ci.yml`) runs:
@@ -66,7 +66,7 @@ CI (`.github/workflows/ci.yml`) runs:
 ## Repository layout
 
 ```
-backend/    Spring Boot API: identity/, shared/ (crm/, activity/, live/, reporting/ follow in later phases)
+backend/    Spring Boot API: identity/, sales/, activity/, handover/, shared/ (live/, reporting/ follow in phase 3)
 frontend/   Web app (v1 until phase 4), Dockerfile + nginx.conf
 docs/       architecture/ (design + decision records), v1-prototype/
 .github/    CI

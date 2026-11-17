@@ -9,8 +9,12 @@ import com.crm.identity.Permission;
 import com.crm.identity.Role;
 import com.crm.identity.security.AuthProperties;
 import com.crm.identity.security.LoginThrottle;
+import com.crm.sales.Normalize;
 import com.crm.shared.events.Changes;
+import com.crm.shared.persistence.JpqlQuery;
 import com.crm.shared.web.ApiException;
+import com.crm.shared.web.CursorPage;
+import com.crm.shared.web.CursorPage.Cursor;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -63,6 +67,27 @@ class UnitTests {
         assertThat(Role.MANAGER.can(Permission.VIEW_ALL_RECORDS)).isFalse();
         assertThat(AccessScope.only(Set.of(1L, 2L)).includes(3L)).isFalse();
         assertThat(AccessScope.everyone().includes(3L)).isTrue();
+    }
+
+    @Test
+    void domainsAndPhonesAreComparedInOneCanonicalForm() {
+        assertThat(Normalize.domain("HTTPS://www.Acme.co.in:443/about?x=1")).isEqualTo("acme.co.in");
+        assertThat(Normalize.domain("  ")).isNull();
+        assertThatThrownBy(() -> Normalize.domain("acme")).isInstanceOf(ApiException.class);
+        assertThat(Normalize.phoneE164("098765 43210", "IN")).isEqualTo("+919876543210");
+        assertThat(Normalize.phoneE164("+1 (415) 555-2671", "IN")).isEqualTo("+14155552671");
+        assertThat(Normalize.phoneE164("ext 22", "IN")).isNull();
+        assertThat(Normalize.regionOf("en-US")).isEqualTo("US");
+    }
+
+    @Test
+    void pageCursorsRoundTripAndRejectGarbage() {
+        Cursor cursor = new Cursor(Instant.parse("2026-11-17T10:15:30.123456Z"), 42);
+        assertThat(Cursor.decode(cursor.encode())).isEqualTo(cursor);
+        assertThat(Cursor.decode(null)).isNull();
+        assertThatThrownBy(() -> Cursor.decode("%%%")).isInstanceOf(ApiException.class);
+        assertThat(CursorPage.size(1000)).isEqualTo(CursorPage.MAX_SIZE);
+        assertThat(JpqlQuery.contains(" 50%_off! ")).isEqualTo("%50!%!_off!!%");
     }
 
     static final class MutableClock extends Clock {

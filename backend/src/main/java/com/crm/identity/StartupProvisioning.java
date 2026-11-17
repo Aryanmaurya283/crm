@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
  * company and its first admin from environment variables (production).
  */
 @Component
+@Order(1)
 public class StartupProvisioning implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(StartupProvisioning.class);

@@ -10,6 +10,7 @@ import com.crm.identity.UserRepository;
 import com.crm.shared.tenancy.TenantContext;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -120,6 +122,21 @@ public abstract class IntegrationTest {
 
     protected ResultActions put(Session s, String url, String json) throws Exception {
         return mvc.perform(auth(MockMvcRequestBuilders.put(url), s).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    protected ResultActions delete(Session s, String url) throws Exception {
+        return mvc.perform(auth(MockMvcRequestBuilders.delete(url), s));
+    }
+
+    protected ResultActions upload(Session s, String url, String csv) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.multipart(url)
+                .file(new MockMultipartFile("file", "contacts.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + s.accessToken()));
+    }
+
+    /** The {@code id} of the record a create returned. */
+    protected static long id(ResultActions result) throws Exception {
+        return ((Number) read(result, "$.id")).longValue();
     }
 
     protected static String body(ResultActions result) throws Exception {
