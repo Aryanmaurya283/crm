@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,6 +36,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(RecordingMailer.Config.class)
 public abstract class IntegrationTest {
 
     protected static final String PASSWORD = "correct-horse-1";
@@ -45,6 +47,7 @@ public abstract class IntegrationTest {
     @Autowired protected UserRepository users;
     @Autowired protected PasswordEncoder encoder;
     @Autowired protected TenantProvisioner provisioner;
+    @Autowired protected RecordingMailer mailer;
 
     /** Tenant ids and admin ids of the two workspaces. */
     protected int demo;
@@ -54,8 +57,9 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void resetDatabase() {
+        mailer.reset();
         jdbc.execute("""
-                TRUNCATE events, refresh_tokens, monthly_targets, tasks, activities, deal_stage_changes, deals, contacts,
+                TRUNCATE events, email_outbox, refresh_tokens, monthly_targets, tasks, activities, deal_stage_changes, deals, contacts,
                          accounts, lost_reasons, lead_sources, pipeline_stages, pipelines, users, teams, tenants
                 RESTART IDENTITY CASCADE
                 """);

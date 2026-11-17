@@ -20,8 +20,8 @@ The "why" behind each choice is recorded in [decisions/](decisions/). The full A
  │            settings, search, CSV import / export              │
  │ activity   activities, tasks / follow-ups                     │
  │ handover   move a leaving rep's work to a colleague           │
- │ live       WebSocket feed, notifications, email    (phase 3)  │
- │ reporting  dashboards from rollup tables           (phase 3)  │
+ │ live       WebSocket feed, overdue emails (outbox)            │
+ │ reporting  dashboard, monthly targets                         │
  │ shared     tenancy, errors, event log, retention              │
  └──────────────────────────────────────────────────────────────┘
     │

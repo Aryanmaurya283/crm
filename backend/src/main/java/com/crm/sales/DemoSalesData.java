@@ -22,9 +22,13 @@ import com.crm.sales.settings.LostReasonRepository;
 import com.crm.sales.settings.PipelineStage;
 import com.crm.sales.settings.StageRepository;
 import com.crm.shared.tenancy.TenantContext;
+import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -34,6 +38,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -60,11 +65,13 @@ public class DemoSalesData implements ApplicationRunner {
     private final DealService deals;
     private final ActivityService activities;
     private final TaskService tasks;
+    private final JdbcTemplate jdbc;
 
     public DemoSalesData(@Value("${app.demo-data}") boolean enabled, @Value("${app.auth.default-workspace}") String workspace,
                          TenantRepository tenants, UserRepository users, AccountRepository accountRepository,
                          StageRepository stages, LostReasonRepository lostReasons, AccountService accounts,
-                         ContactService contacts, DealService deals, ActivityService activities, TaskService tasks) {
+                         ContactService contacts, DealService deals, ActivityService activities, TaskService tasks,
+                         JdbcTemplate jdbc) {
         this.enabled = enabled;
         this.workspace = workspace;
         this.tenants = tenants;
@@ -77,6 +84,7 @@ public class DemoSalesData implements ApplicationRunner {
         this.deals = deals;
         this.activities = activities;
         this.tasks = tasks;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -157,6 +165,14 @@ public class DemoSalesData implements ApplicationRunner {
         long vivekDeal = deals.create(ananya, new DealInput(null, "Consulting CRM licence", 45_000_00L, null, vivek, null, null, null,
                 LocalDate.now().plusDays(7))).id();
         activity(ananya, ActivityType.NOTE, "Prefers WhatsApp over email. Decision this week.", null, vivekDeal, daysAgo.apply(0));
+
+        // This month's targets, so the dashboard has something to measure against
+        YearMonth month = YearMonth.now(ZoneId.of(tenants.findById(tenantId).orElseThrow().getTimezone()));
+        for (Object[] target : List.of(new Object[] {priya, 2_500_000_00L, 2}, new Object[] {rahul, 1_500_000_00L, 2},
+                new Object[] {ananya, 2_000_000_00L, 2})) {
+            jdbc.update("INSERT INTO monthly_targets (tenant_id, user_id, month, revenue_minor, deals_won) VALUES (?, ?, ?, ?, ?)",
+                    tenantId, ((CurrentUser) target[0]).id(), Date.valueOf(month.atDay(1)), target[1], target[2]);
+        }
     }
 
     private long account(CurrentUser as, String name, String domain, String industry, String city) {
