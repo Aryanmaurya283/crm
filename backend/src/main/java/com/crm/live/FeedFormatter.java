@@ -12,11 +12,8 @@ import com.crm.sales.settings.StageRepository;
 import com.crm.shared.events.EntityType;
 import com.crm.shared.events.EventLog.Recorded;
 import com.crm.shared.events.EventType;
-import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Currency;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -46,7 +43,7 @@ public class FeedFormatter {
             EventType.DEAL_LOST, EventType.DEAL_REOPENED, EventType.DEAL_DELETED, EventType.DEAL_RESTORED,
             EventType.DEAL_REASSIGNED,
             EventType.ACTIVITY_LOGGED,
-            EventType.TASK_CREATED, EventType.TASK_COMPLETED, EventType.TASK_REOPENED, EventType.TASK_OVERDUE,
+            EventType.TASK_CREATED, EventType.TASK_COMPLETED, EventType.TASK_REOPENED, EventType.TASK_OVERDUE, EventType.SLA_BREACHED,
             EventType.TARGET_SET, EventType.RECORDS_IMPORTED, EventType.RECORDS_EXPORTED, EventType.RECORDS_HANDED_OVER);
 
     private final UserRepository users;
@@ -108,7 +105,9 @@ public class FeedFormatter {
     }
 
     private static String summary(Recorded e, Names n) {
-        String who = e.actorId() == null ? "" : n.user(e.actorId()) + " ";
+        Object workflow = e.payload() == null ? null : e.payload().get("workflow");
+        String who = e.actorId() != null ? n.user(e.actorId()) + " "
+                : workflow != null ? "The workflow \"" + workflow + "\" " : "";
         Long id = e.entityId();
         return switch (e.type()) {
             case ACCOUNT_CREATED -> who + "added the account " + n.accounts().get(id);
@@ -135,6 +134,8 @@ public class FeedFormatter {
             case TASK_COMPLETED -> who + "completed \"" + n.tasks().get(id) + "\"";
             case TASK_REOPENED -> who + "reopened \"" + n.tasks().get(id) + "\"";
             case TASK_OVERDUE -> n.user(num(e, "assigneeId")) + "'s follow-up \"" + n.tasks().get(id) + "\" is overdue";
+            case SLA_BREACHED -> n.user(num(e, "assigneeId")) + "'s deal " + n.deals().get(id) + " missed its SLA: "
+                    + e.payload().get("label");
             case TARGET_SET -> who + "set the target for " + n.user(num(e, "userId"));
             case RECORDS_IMPORTED -> who + "imported " + e.payload().get("created") + " contacts";
             case RECORDS_EXPORTED -> who + "exported " + e.payload().get("rows") + " " + e.payload().get("kind");
@@ -168,10 +169,7 @@ public class FeedFormatter {
         if (minor == null) {
             return "";
         }
-        Currency currency = Currency.getInstance(n.tenant().getCurrency().trim());
-        NumberFormat format = NumberFormat.getCurrencyInstance(Locale.forLanguageTag(n.tenant().getLocale()));
-        format.setCurrency(currency);
-        return " (" + format.format(BigDecimal.valueOf(minor, Math.max(0, currency.getDefaultFractionDigits()))) + ")";
+        return " (" + com.crm.shared.Money.format(minor, n.tenant().getCurrency(), Locale.forLanguageTag(n.tenant().getLocale())) + ")";
     }
 
     private static Long of(Recorded e, EntityType type) {

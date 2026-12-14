@@ -38,12 +38,20 @@ services:
       APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL}
       APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD}
       APP_EVENT_RETENTION_MONTHS: ${APP_EVENT_RETENTION_MONTHS:-24}
+      APP_DUE_SOON_LEAD: ${APP_DUE_SOON_LEAD:-30m}
+      APP_OVERDUE_GRACE: ${APP_OVERDUE_GRACE:-5m}
+      APP_REMINDER_INTERVAL: ${APP_REMINDER_INTERVAL:-1h}
+      APP_MAX_REMINDERS: ${APP_MAX_REMINDERS:-1}
+      APP_ESCALATE_TO_MANAGER: ${APP_ESCALATE_TO_MANAGER:-true}
+      APP_ESCALATE_AFTER: ${APP_ESCALATE_AFTER:-2h}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8088}
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-Pipewise <no-reply@localhost>}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf \"GET /actuator/health/readiness HTTP/1.0\r\n\r\n\" >&3 && grep -q UP <&3'"]
       interval: 10s
@@ -60,5 +68,22 @@ services:
     ports:
       - "8088:80"
 
+  # Optional test inbox (smtp4dev). Catches every email instead of delivering it:
+  #   docker compose --profile mailcatcher up -d
+  # with MAIL_HOST=mailcatcher, MAIL_PORT=25, MAIL_SMTP_AUTH=false, MAIL_STARTTLS=false in .env.
+  # Its web inbox has no login, so it is bound to localhost only: on EC2 open it through an SSH tunnel
+  # (ssh -L 5000:localhost:5000 ec2-user@server), never through the security group.
+  mailcatcher:
+    image: rnwood/smtp4dev:v3
+    profiles: [mailcatcher]
+    restart: unless-stopped
+    environment:
+      ServerOptions__HostName: mailcatcher
+    ports:
+      - "127.0.0.1:5000:80"
+    volumes:
+      - mail-data:/smtp4dev
+
 volumes:
   db-data:
+  mail-data:

@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * if the change that caused it commits. {@link #deliver} runs in the background: it claims due rows
  * with {@code FOR UPDATE SKIP LOCKED} (several app instances never send the same email), sends
  * them, and on failure retries with exponential backoff (1, 2, 4 ... 60 minutes), giving up after
- * {@value #MAX_ATTEMPTS} attempts. Delivery is at-least-once: if the process dies between the SMTP
+ * {@value #MAX_ATTEMPTS} attempts. A permanent refusal ("user unknown") is given up on at once. Delivery is at-least-once: if the process dies between the SMTP
  * server accepting a message and the row being marked sent, that one email can be sent twice.
  */
 @Component
@@ -99,6 +99,11 @@ public class EmailOutbox {
     private void failed(Claimed email, RuntimeException e) {
         failed.increment();
         String error = oneLine(e.getClass().getSimpleName() + ": " + e.getMessage(), 500);
+        if (e instanceof Mailer.PermanentFailure) {
+            log.error("Email {} to {} refused permanently, not retrying: {}", email.id(), email.to(), error);
+            jdbc.update("UPDATE email_outbox SET status = 'FAILED', last_error = ? WHERE id = ?", error, email.id());
+            return;
+        }
         if (email.attempts() >= MAX_ATTEMPTS) {
             log.error("Giving up on email {} to {} after {} attempts: {}", email.id(), email.to(), email.attempts(), error);
             jdbc.update("UPDATE email_outbox SET status = 'FAILED', last_error = ? WHERE id = ?", error, email.id());
@@ -111,10 +116,14 @@ public class EmailOutbox {
                 (int) backoffMinutes, error, email.id());
     }
 
-    /** Sent emails are kept a while for support questions ("did the reminder go out?"), then removed. */
+    /**
+     * Sent emails are kept a while for support questions ("did the reminder go out?"), failed ones a
+     * little longer for investigation, then removed, so the table holds weeks, not years.
+     */
     @Scheduled(cron = "${app.events.maintenance-cron:0 15 3 * * *}", zone = "UTC")
     public void purgeOld() {
         jdbc.update("DELETE FROM email_outbox WHERE status = 'SENT' AND sent_at < now() - INTERVAL '30 days'");
+        jdbc.update("DELETE FROM email_outbox WHERE status = 'FAILED' AND created_at < now() - INTERVAL '90 days'");
     }
 
     private double count(String status) {
@@ -123,7 +132,7 @@ public class EmailOutbox {
     }
 
     /** No line breaks (they would allow header injection in a subject) and a length cap. */
-    static String oneLine(String s, int max) {
+    public static String oneLine(String s, int max) {
         String flat = s == null ? "" : s.replaceAll("[\\r\\n]+", " ").trim();
         return flat.length() <= max ? flat : flat.substring(0, max - 1) + "…";
     }

@@ -15,15 +15,15 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     // deleted_at, so restoring the record brings back exactly these and no others.
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Task t set t.deletedAt = :at where t.accountId = :id and t.completedAt is null and t.deletedAt is null")
+    @Query("update Task t set t.deletedAt = :at, t.nextEmailAt = null where t.accountId = :id and t.completedAt is null and t.deletedAt is null")
     int cancelOpenForAccount(long id, Instant at);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Task t set t.deletedAt = :at where t.contactId = :id and t.completedAt is null and t.deletedAt is null")
+    @Query("update Task t set t.deletedAt = :at, t.nextEmailAt = null where t.contactId = :id and t.completedAt is null and t.deletedAt is null")
     int cancelOpenForContact(long id, Instant at);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update Task t set t.deletedAt = :at where t.dealId = :id and t.completedAt is null and t.deletedAt is null")
+    @Query("update Task t set t.deletedAt = :at, t.nextEmailAt = null where t.dealId = :id and t.completedAt is null and t.deletedAt is null")
     int cancelOpenForDeal(long id, Instant at);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

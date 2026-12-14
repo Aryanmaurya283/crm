@@ -12,9 +12,16 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 
-/** A follow-up: something someone must do by a due time, optionally about an account, contact or deal. */
+/**
+ * A follow-up: something someone must do by a due time, optionally about an account, contact or deal.
+ *
+ * <p>{@code @DynamicUpdate}: an edit writes only the columns it changed, so saving a follow-up never
+ * overwrites the alert and reminder columns the background job sets at the same time.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "tasks")
 public class Task extends TenantScoped {
 
@@ -52,6 +59,20 @@ public class Task extends TenantScoped {
     /** When the overdue alert was queued; cleared when the due time moves, so a new deadline gets a new alert. */
     @Column(name = "overdue_notified_at")
     private Instant overdueNotifiedAt;
+
+    @Column(name = "due_soon_notified_at")
+    private Instant dueSoonNotifiedAt;
+
+    /** When the next email about this follow-up is due; null when none is planned. Set by the email job. */
+    @Column(name = "next_email_at")
+    private Instant nextEmailAt;
+
+    @Column(name = "emails_sent", nullable = false)
+    private short emailsSent;
+
+    /** When the overdue email went out; the manager is told a set time after it. Set by the email job. */
+    @Column(name = "alerted_at")
+    private Instant alertedAt;
 
     @Version
     private int version;
@@ -93,6 +114,8 @@ public class Task extends TenantScoped {
         if (!dueAt.equals(this.dueAt)) {
             this.dueAt = dueAt;
             overdueNotifiedAt = null;
+            dueSoonNotifiedAt = null;
+            stopReminders();
         }
     }
 
@@ -100,15 +123,26 @@ public class Task extends TenantScoped {
         if (completedAt == null) {
             completedAt = SalesRecord.now();
         }
+        stopReminders();
     }
 
     public void reopen() {
         completedAt = null;
         overdueNotifiedAt = null;
+        dueSoonNotifiedAt = null;
+        stopReminders();
     }
 
     public void delete() {
         deletedAt = SalesRecord.now();
+        stopReminders();
+    }
+
+    /** A new deadline starts a new cycle of emails; a finished or deleted follow-up needs none. */
+    private void stopReminders() {
+        nextEmailAt = null;
+        emailsSent = 0;
+        alertedAt = null;
     }
 
     public void link(Long accountId, Long contactId, Long dealId) {

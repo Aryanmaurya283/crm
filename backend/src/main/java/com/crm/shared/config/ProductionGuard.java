@@ -17,10 +17,13 @@ public class ProductionGuard {
 
     private final AuthProperties auth;
     private final boolean demoData;
+    private final boolean webhooksAllowLocal;
 
-    public ProductionGuard(AuthProperties auth, @Value("${app.demo-data}") boolean demoData) {
+    public ProductionGuard(AuthProperties auth, @Value("${app.demo-data}") boolean demoData,
+                           @Value("${app.webhooks.allow-local:false}") boolean webhooksAllowLocal) {
         this.auth = auth;
         this.demoData = demoData;
+        this.webhooksAllowLocal = webhooksAllowLocal;
     }
 
     @PostConstruct
@@ -33,6 +36,9 @@ public class ProductionGuard {
         }
         if (!auth.cookieSecure()) {
             throw new IllegalStateException("Login cookies must be Secure in production");
+        }
+        if (webhooksAllowLocal) {
+            throw new IllegalStateException("Webhooks must not reach internal addresses in production (app.webhooks.allow-local=false)");
         }
     }
 }
